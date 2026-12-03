@@ -395,6 +395,7 @@ async function run() {
       updatedDoc = {
         $set: {
           name: item.name,
+          category: item.category,
           price: item.price,
           testDetails: item.testDetails,
           image: item.image,
