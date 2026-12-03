@@ -7,15 +7,36 @@ require("dotenv").config();
 const port = process.env.PORT || 5000;
 
 // middleware
+const extraOrigins = (process.env.CLIENT_ORIGINS || process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175",
+  "https://famous-diagnostic-center.web.app",
+  "https://famous-diagnostic-center.firebaseapp.com",
+  ...extraOrigins,
+];
+
 const corsOptions = {
-  origin: [
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://localhost:5175",
-    "https://famous-diagnostic-center.web.app",
-  ],
-  credentials: "true",
-  optionSuccessStatus: 200,
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+
+    const isAllowed =
+      allowedOrigins.includes(origin) ||
+      /^http:\/\/localhost:\d+$/.test(origin) ||
+      /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(web\.app|firebaseapp\.com|vercel\.app|netlify\.app|onrender\.com)$/.test(
+        origin,
+      );
+
+    if (isAllowed) return callback(null, true);
+    return callback(new Error(`Not allowed by CORS: ${origin}`));
+  },
+  credentials: true,
+  optionsSuccessStatus: 200,
 };
 
 app.use(cors(corsOptions));
@@ -56,7 +77,7 @@ async function run() {
     app.post("/jwt", async (req, res) => {
       const user = req.body;
       const token = jwt.sign(user, process.env.ACCESS_TOKEN_SECRET, {
-        expiresIn: "1h",
+        expiresIn: "7d",
       });
       res.send({ token });
     });
@@ -711,6 +732,11 @@ run().catch(console.dir);
 app.get("/", (req, res) => {
   res.send("Famous Diagnostic Is Running");
 });
-app.listen(port, () => {
-  console.log(`Famous Diagnostic Is Running on port : ${port}`);
-});
+
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`Famous Diagnostic Is Running on port : ${port}`);
+  });
+}
+
+module.exports = app;
