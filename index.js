@@ -45,6 +45,9 @@ async function run() {
     const listingCollection = client.db("famousDB").collection("listings");
     const reviewCollection = client.db("famousDB").collection("reviews");
     const appointmentCollection = client.db("famousDB").collection("appointments");
+    const testBookingCollection = client
+      .db("famousDB")
+      .collection("testBookings");
     const technologyCollection = client
       .db("famousDB")
       .collection("technologies");
@@ -431,6 +434,50 @@ async function run() {
       const id = req.params.id;
       const query = { _id: new ObjectId(id) };
       const result = await listingCollection.deleteOne(query);
+      res.send(result);
+    });
+
+    // test booking history api
+    app.get("/testBookings", async (req, res) => {
+      const email = req.query.email;
+      if (!email) {
+        return res.send([]);
+      }
+      const result = await testBookingCollection
+        .find({ email: email })
+        .sort({ createdAt: -1 })
+        .toArray();
+      res.send(result);
+    });
+
+    app.post("/testBookings", async (req, res) => {
+      const item = req.body;
+      item.status = "pending";
+      item.paymentStatus =
+        item.paymentStatus ||
+        (item.paymentMethod === "cash" ? "Unpaid" : "Paid");
+      item.createdAt = new Date();
+      const result = await testBookingCollection.insertOne(item);
+      res.send(result);
+    });
+
+    app.patch("/testBookings/:id", async (req, res) => {
+      const id = req.params.id;
+      const filter = { _id: new ObjectId(id) };
+      const { paymentStatus, status } = req.body;
+
+      const fieldsToUpdate = {};
+      if (paymentStatus !== undefined)
+        fieldsToUpdate.paymentStatus = paymentStatus;
+      if (status !== undefined) fieldsToUpdate.status = status;
+
+      if (Object.keys(fieldsToUpdate).length === 0) {
+        return res.send({ matchedCount: 0, modifiedCount: 0 });
+      }
+
+      const result = await testBookingCollection.updateOne(filter, {
+        $set: fieldsToUpdate,
+      });
       res.send(result);
     });
 
